@@ -16,6 +16,6 @@
   array (
     'driver' => 'file',
   ),
-  'key' => 'nGNpiazEeMFdv37jRTjazwiK4MdJ7HZ3',
-  'cronkey' => 'mw5gck7EK2bMS8DOhqgjQ6Z3vHjeZ58V',
+  'key' => '8Jw2CUc5hP0aR118bjvw5CnQTmJKwxpn',
+  'cronkey' => 'A67DXmA2ImZWJpuZ4CpX2dQxhGL9pOTk',
 );

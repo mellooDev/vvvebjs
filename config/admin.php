@@ -14,6 +14,6 @@
   ),
   'theme' => 'default',
   'path' => 'admin-vnpt',
-  'cronkey' => 'bg9mkV4gbuwYh4H2iGh5V0l2PIIGPJ9G',
-  'key' => 'vJ5kwPE9OLeWzY5AX0UEayQhvP7H7Mrn',
+  'cronkey' => 'U4uYodV15vwMbUPeSfQhHo7YKMtqSPxB',
+  'key' => '1VqtOGcEOP1OkURz6tIh0MW49ZeYdb44',
 );
