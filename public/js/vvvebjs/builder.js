@@ -1951,10 +1951,41 @@ Vvveb.Builder = {
 			let outerHeight = window.FrameWindow.innerHeight + self.frameHtml.scrollTop;
 
 			//check if box is out of viewport and move inside
-			if (left < 0) left = 0;
-			if (top < 0) top = 0;
-			if ((left + addSectionBox.offsetWidth) > self.frameHtml.offsetWidth) left = self.frameHtml.offsetWidth - addSectionBox.offsetWidth;
-			if (((top + addSectionBox.offsetHeight) + self.frameHtml.scrollTop) > outerHeight) top = top - addSectionBox.offsetHeight;
+			if (left < 0) {
+				console.warn("Hộp bị tràn bên trái. Đẩy vào trong.");
+				left = 0;
+			}
+
+			if (top < 0) {
+				console.warn("Hộp bị tràn lên trên. Đẩy xuống.");
+				top = 0;
+			}
+
+			if (
+				left + addSectionBox.offsetWidth >
+				self.frameHtml.offsetWidth
+			) {
+				console.warn("Hộp bị tràn bên phải. Đẩy vào trong.");
+				left =
+					self.frameHtml.offsetWidth - addSectionBox.offsetWidth;
+			}
+
+			if (
+				top +
+					addSectionBox.offsetHeight +
+					self.frameHtml.scrollTop >
+				outerHeight
+			) {
+				console.warn("Hộp bị tràn xuống dưới. Đẩy lên trên.");
+				top = top - addSectionBox.offsetHeight;
+
+				if (top < 0) {
+					console.warn(
+						"Hộp sau khi đẩy lên bị tràn lên trên. Đẩy xuống."
+					);
+					top = 10;
+				}
+			}
 			
 			addSectionBox.style.top  = top + "px"; 
 			addSectionBox.style.left  = left + "px"; 

@@ -1080,6 +1080,362 @@ let ComponentDeviceVisibility = {
 
 Vvveb.Components.extend("_base", "_base", ComponentDeviceVisibility);
 
+const EventActions = {
+    click: [
+        { value: "goto_link", text: "Chuyển đến đường dẫn" },
+        { value: "change_color", text: "Đổi màu nền" },
+        { value: "show_alert", text: "Hiển thị thông báo" },
+    ],
+    dblclick: [
+        { value: "show_alert", text: "Hiển thị thông báo" },
+        { value: "hide_element", text: "Ẩn phần tử" },
+    ],
+    mouseenter: [
+        { value: "change_color", text: "Đổi màu nền" },
+        { value: "show_tooltip", text: "Hiển thị tooltip" },
+    ],
+    mouseleave: [{ value: "reset_color", text: "Khôi phục màu nền" }],
+};
+
+function clearAllEventData(node) {
+    // Xóa các listener
+    if (node.__custom_event_types__ && node.__custom_event_handlers__) {
+        node.__custom_event_types__.forEach((t, idx) => {
+            node.removeEventListener(t, node.__custom_event_handlers__[idx]);
+        });
+    }
+    node.__custom_event_types__ = [];
+    node.__custom_event_handlers__ = [];
+
+    // Reset attributes
+    node.removeAttribute("data-event-type");
+    node.removeAttribute("data-event-action");
+    node.removeAttribute("data-event-code");
+    node.removeAttribute("data-events");
+}
+
+let CustomEventHandle = {
+    properties: [
+        {
+            name: false,
+            key: "Event header",
+            inputtype: SectionInput,
+            data: { header: "Event Select" },
+            section: advanced_section,
+            sort: base_sort++,
+        },
+        {
+            name: "Event Handle",
+            key: "event-type",
+            inputtype: SelectInput,
+            htmlAttr: "data-event-type",
+            section: advanced_section,
+            data: {
+                options: [
+                    { value: "", text: "none" },
+                    { value: "click", text: "Click" },
+                    { value: "dblclick", text: "Double Click" },
+                    { value: "mouseenter", text: "Hover" },
+                    { value: "mouseleave", text: "Mouse Leave" },
+                ],
+            },
+            sort: base_sort++,
+            onChange: function (node, value, input) {
+                // Đọc data-events (JSON) hoặc khởi tạo mới
+                let events = {};
+                try {
+                    events = JSON.parse(
+                        node.getAttribute("data-events") || "{}"
+                    );
+                } catch (e) {
+                    events = {};
+                }
+
+                if (value === "") {
+                    clearAllEventData(node);
+
+                    CustomEventHandle.init(node);
+
+                    return node;
+                }
+
+                // Khi chọn event-type, cập nhật lại action-type
+                let actions = EventActions[value] || [];
+                actions = actions.map((a) =>
+                    typeof a === "string" ? { value: a, text: a } : a
+                );
+                // Cập nhật lại data.options của property event-action
+                let prop = CustomEventHandle.properties.find(
+                    (p) => p.key === "event-action"
+                );
+                if (prop) {
+                    prop.data.options = actions;
+                }
+                // Lấy action đã lưu cho event-type này (nếu có)
+                let currentAction =
+                    events[value] && events[value].action
+                        ? events[value].action
+                        : actions[0]
+                        ? actions[0].value
+                        : "";
+                // Nếu action hiện tại không hợp lệ với event mới, reset về action đầu tiên
+                if (!actions.some((a) => a.value === currentAction)) {
+                    currentAction = actions[0] ? actions[0].value : "";
+                }
+                // Lưu lại event-type đang chọn để hiển thị đúng khi vào lại panel
+                node.setAttribute("data-event-type", value);
+                // Lưu lại action cho event-type này vào data-events
+                if (!events[value]) events[value] = {};
+                events[value].action = currentAction;
+                // Nếu đã có code cho event này thì giữ lại, chưa có thì để rỗng
+                if (!("code" in events[value])) events[value].code = "";
+                node.setAttribute("data-events", JSON.stringify(events));
+                // Render lại property panel để cập nhật UI
+
+                console.log("check loadNodeComponentProperties", Vvveb.Builder.loadNodeComponentProperties);
+
+                if (
+                    typeof Vvveb !== "undefined" &&
+                    Vvveb.Builder &&
+                    typeof Vvveb.Builder.loadNodeComponent ===
+                        "function" &&
+                    Vvveb.Builder.selectedEl
+                ) {
+                    Vvveb.Builder.loadNodeComponent(Vvveb.Builder.selectedEl);
+                } else {
+                    console.log("LoadNode doesnt work");
+                }
+
+                setTimeout(() => {
+                    if (typeof CustomEventHandle.init === "function") {
+                        CustomEventHandle.init(node);
+                    }
+                }, 0);
+                return node;
+            },
+        },
+        {
+            name: "Hành động",
+            key: "event-action",
+            inputtype: SelectInput,
+            htmlAttr: "data-event-action",
+            section: advanced_section,
+            data: {
+                options: [], // Sẽ được cập nhật động trong onChange của event-type
+            },
+            sort: base_sort++,
+            onChange: function (node, value, input) {
+                // Khi chọn action, code sẽ lấy giá trị từ info section (event-code)
+                let type = node.getAttribute("data-event-type") || "click";
+                let events = {};
+                try {
+                    events = JSON.parse(
+                        node.getAttribute("data-events") || "{}"
+                    );
+                } catch (e) {
+                    events = {};
+                }
+                if (!events[type]) events[type] = {};
+                events[type].action = value;
+                // Lấy giá trị từ info section
+                let codeInput = null;
+                if (input && input.closest) {
+                    let formGroup = input.closest(".form-group");
+                    if (formGroup && formGroup.parentNode) {
+                        codeInput = formGroup.parentNode.querySelector(
+                            '[name="event-code"]'
+                        );
+                    }
+                }
+                let infoValue = codeInput ? codeInput.value : "";
+                let code = "";
+                if (type === "click") {
+                    if (value === "goto_link") {
+                        code = infoValue
+                            ? `window.location.href = \"${infoValue}\";`
+                            : "";
+                    } else if (value === "change_color") {
+                        code = infoValue
+                            ? `this.style.color = \"${infoValue}\";`
+                            : "";
+                    } else if (value === "show_alert") {
+                        code = infoValue ? `alert(\"${infoValue}\");` : "";
+                    }
+                } else if (type === "dblclick") {
+                    if (value === "show_alert") {
+                        code = infoValue ? `alert(\"${infoValue}\");` : "";
+                    } else if (value === "hide_element") {
+                        code = "this.style.display = 'none';";
+                    }
+                } else if (type === "mouseenter") {
+                    if (value === "change_color") {
+                        code = infoValue
+                            ? `this.style.backgroundColor = \"${infoValue}\";`
+                            : "";
+                    } else if (value === "show_tooltip") {
+                        code = infoValue
+                            ? `this.title = \"${infoValue}\";`
+                            : "";
+                    }
+                } else if (type === "mouseleave") {
+                    if (value === "reset_color") {
+                        code = "this.style.backgroundColor = '';";
+                    }
+                }
+                events[type].code = code;
+                node.setAttribute("data-events", JSON.stringify(events));
+                // Nếu có ô nhập code, cập nhật luôn
+                if (codeInput) codeInput.value = infoValue;
+                return node;
+            },
+        },
+        {
+            name: "Info Section",
+            key: "event-code",
+            htmlAttr: "data-event-code",
+            section: advanced_section,
+            inputtype: TextareaInput,
+            sort: base_sort++,
+            onChange: function (node, value, input) {
+                // Khi thay đổi info section, cập nhật code cho event hiện tại
+                let type = node.getAttribute("data-event-type") || "click";
+                let events = {};
+                try {
+                    events = JSON.parse(
+                        node.getAttribute("data-events") || "{}"
+                    );
+                } catch (e) {
+                    events = {};
+                }
+                if (!events[type]) events[type] = {};
+                let action = events[type].action || "";
+                let code = "";
+                if (type === "click") {
+                    if (action === "goto_link") {
+                        code = value
+                            ? `window.location.href = \"${value}\";`
+                            : "";
+                    } else if (action === "change_color") {
+                        code = value
+                            ? `this.style.backgroundColor = \"${value}\";`
+                            : "";
+                    } else if (action === "show_alert") {
+                        code = value ? `alert(\"${value}\");` : "";
+                    }
+                } else if (type === "dblclick") {
+                    if (action === "show_alert") {
+                        code = value ? `alert(\"${value}\");` : "";
+                    } else if (action === "hide_element") {
+                        code = "this.style.display = 'none';";
+                    }
+                } else if (type === "mouseenter") {
+                    if (action === "change_color") {
+                        code = value
+                            ? `this.style.backgroundColor = \"${value}\";`
+                            : "";
+                    } else if (action === "show_tooltip") {
+                        code = value ? `this.title = \"${value}\";` : "";
+                    }
+                } else if (type === "mouseleave") {
+                    if (action === "reset_color") {
+                        code = "this.style.backgroundColor = '';";
+                    }
+                }
+                events[type].code = code;
+                node.setAttribute("data-events", JSON.stringify(events));
+                return node;
+            },
+        },
+    ],
+
+    init: function (node) {
+        // Xóa các event handler cũ nếu có
+        if (node.__custom_event_types__ && node.__custom_event_handlers__) {
+            node.__custom_event_types__.forEach((t, idx) => {
+                node.removeEventListener(
+                    t,
+                    node.__custom_event_handlers__[idx]
+                );
+            });
+        }
+        node.__custom_event_types__ = [];
+        node.__custom_event_handlers__ = [];
+        // Đọc data-events (JSON) hoặc khởi tạo mới
+        let events = {};
+        try {
+            events = JSON.parse(node.getAttribute("data-events") || "{}");
+        } catch (e) {
+            events = {};
+        }
+        // Lấy event-type đang chọn để hiển thị đúng panel
+        let type = node.getAttribute("data-event-type");
+        if (!type || !(type in EventActions)) {
+            type = Object.keys(EventActions)[0];
+            node.setAttribute("data-event-type", type);
+        }
+        // Nếu chưa có event-type này trong data-events thì khởi tạo
+        if (!events[type]) events[type] = {};
+        // Lấy action đã lưu cho event-type này (nếu có)
+        let actions = EventActions[type] || [];
+        actions = actions.map((a) =>
+            typeof a === "string" ? { value: a, text: a } : a
+        );
+        let action =
+            events[type].action || (actions[0] ? actions[0].value : "");
+        if (!actions.some((a) => a.value === action)) {
+            action = actions[0] ? actions[0].value : "";
+        }
+        events[type].action = action;
+        // Nếu chưa có code, sinh code mẫu
+        let code = events[type].code || "";
+        if ((!code || code.trim() === "") && action) {
+            let fakeInput = document.createElement("input");
+            if (
+                typeof CustomEventHandle.properties[2].onChange === "function"
+            ) {
+                CustomEventHandle.properties[2].onChange(
+                    node,
+                    action,
+                    fakeInput
+                );
+            } // Cập nhật lại code vào events
+            try {
+                events = JSON.parse(node.getAttribute("data-events") || "{}");
+            } catch (e) {
+                events = {};
+            }
+            code = events[type].code || "";
+        }
+        // Gán lại data-events (cập nhật action/code nếu có thay đổi)
+        node.setAttribute("data-events", JSON.stringify(events));
+        // Gán event handler cho tất cả các event đã lưu
+        Object.keys(events).forEach((evtType) => {
+            let evtAction = events[evtType].action;
+            let evtCode = events[evtType].code;
+            if (evtType && evtAction && evtCode) {
+                const event_handle = function (e) {
+                    e.preventDefault();
+                    try {
+                        new Function(evtCode).call(this, e);
+                    } catch (err) {
+                        console.log("Error: ", err);
+                    }
+                };
+                node.addEventListener(evtType, event_handle);
+                node.__custom_event_types__.push(evtType);
+                node.__custom_event_handlers__.push(event_handle);
+            }
+        });
+    },
+
+    applyattr: function (node, key, value) {
+        node.setAttribute("data-" + key.replace(/_/g, "-"), value);
+    },
+};
+
+Vvveb.Components.extend("_base", "_base", CustomEventHandle);
+
+
 
 Vvveb.Components.add("config/bootstrap", {
     name: "Bootstrap Variables",
