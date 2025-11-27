@@ -25,6 +25,7 @@ namespace Vvveb;
 use Vvveb\System\Core\FrontController;
 use Vvveb\System\PageCache;
 
+
 define('V_VERSION', '0.0.7');
 
 define('DS', DIRECTORY_SEPARATOR);
